@@ -31,7 +31,8 @@ COMPANY_QUERIES: dict[str, list[str]] = {
     "bitmax":        ["비트맥스", "Bitmax Korea"],
     "bitplanet":     ["비트플래닛", "비트플래닛 코스닥", "Bitplanet 049470"],
     "parataxiseth":  ["파라택시스이더리움", "파라택시스 이더리움", "Parataxis Ethereum", "신시웨이", "Sinsiway", "290560 KOSDAQ"],
-    "microstrategy": ["MicroStrategy", "MSTR bitcoin", "Strategy MicroStrategy"],
+    "microstrategy": ["스트래티지 비트코인", "마이크로스트래티지", "세일러 비트코인",
+                      "MicroStrategy", "MSTR bitcoin", "Strategy MicroStrategy"],
     "bitmine":       ["Bitmine Immersion", "BMNR", "Bitmine Ethereum", "비트마인"],
     "market_news":   [
         # Korean — regulation / policy / legislation
@@ -41,18 +42,18 @@ COMPANY_QUERIES: dict[str, list[str]] = {
         "FIU 가상자산", "가상자산사업자",
         # Korean — institutional / treasury / macro
         "비트코인 기관투자", "비트코인 보유 기업", "가상자산 보유 기업",
-        "비트코인 재무", "메타플래닛", "한국은행 가상자산",
+        "비트코인 재무", "한국은행 가상자산",
         "비트코인 보안", "양자컴 비트코인",
-        # Korean — companies / ecosystem
-        "스트래티지 비트코인", "마이크로스트래티지",
-        "이더리움 재단", "이더리움 생태계", "비트마인",
+        # Korean — ecosystem (NOTE: terms for companies with their own tabs
+        # — 스트래티지/마이크로스트래티지, 비트마인, 메타플래닛 — are deliberately
+        # excluded here so those stories land in their own tabs, not Market News.)
+        "이더리움 재단", "이더리움 생태계",
         "솔라나", "리플 XRP", "XRP 규제",
         # Korean — ETF / products
         "비트코인 ETF", "이더리움 ETF", "가상자산 ETF",
         # English — institutional / regulatory
         "Bitcoin treasury company", "Bitcoin ETF institutional",
         "crypto regulation", "stablecoin bill", "digital asset law",
-        "MicroStrategy Bitcoin", "Metaplanet Bitcoin",
         "Ethereum ETF", "Ethereum Foundation", "SEC crypto",
         "corporate Bitcoin holdings", "XRP ETF", "Solana institutional",
     ],
@@ -407,6 +408,19 @@ def _fetch_gdelt_sync(company_key: str, limit: int) -> list[dict]:
 # the Japanese Bitcoin treasury company, which is unrelated to KOSDAQ Bitplanet).
 COMPANY_EXCLUSIONS = {
     "bitplanet": ["metaplanet", "메타플래닛"],
+    # Companies with their own watchlist tab shouldn't be duplicated into
+    # Market News — those stories belong in Strategy / Bitmine / etc.
+    "market_news": [
+        "스트래티지", "마이크로스트래티지", "microstrategy", "mstr", "세일러", "saylor",
+        # English "Strategy" (the company) — matched with a following word so we
+        # don't block legitimate uses like "treasury strategy" / "regulatory strategy".
+        "strategy sell", "strategy buy", "strategy bitcoin", "strategy shares",
+        "strategy stock", "strategy's bitcoin", "strategy announces",
+        "비트마인", "bitmine", "bmnr",
+        "비트맥스", "bitmax",
+        "비트플래닛", "bitplanet",
+        "파라택시스", "parataxis",
+    ],
 }
 
 
