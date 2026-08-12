@@ -20,6 +20,23 @@ TIMEOUT = 15  # seconds per request
 
 PARATAXIS_MAX_AGE_DAYS = 30
 
+# Blocked sources — SEO/content-farm sites that publish keyword-stuffed junk
+# (often redirecting to gambling/adult pages). Matched against the publisher
+# name Google News appends to titles ("... - Gwara Media") and the URL.
+# Applies to ALL feeds, not just market_news. Add new offenders here.
+BLOCKED_SOURCES = [
+    "gwara media",
+    "gwaramedia",
+    "gwara-media",
+]
+
+
+def _is_blocked_source(title: str, url: str = "") -> bool:
+    """True if the article comes from a blacklisted source."""
+    hay = f"{title} {url}".lower()
+    return any(s in hay for s in BLOCKED_SOURCES)
+
+
 COMPANY_QUERIES: dict[str, list[str]] = {
     "parataxis": [
         "파라택시스코리아",
@@ -149,15 +166,26 @@ def _fetch_rss_sync(query: str, limit: int) -> list[dict]:
             agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
         )
         items = []
+        blocked = 0
         for e in feed.entries[:limit]:
             dt = _parse_entry_dt(e)
+            title     = e.get("title", "")
+            publisher = e.get("source", {}).get("title", "")
+            link      = e.get("link", "")
+            # Source blacklist — drop SEO/content-farm junk before it enters
+            # the pipeline at all (applies to every feed).
+            if _is_blocked_source(f"{title} {publisher}", link):
+                blocked += 1
+                continue
             items.append({
-                "title":     e.get("title", ""),
-                "publisher": e.get("source", {}).get("title", ""),
+                "title":     title,
+                "publisher": publisher,
                 "time":      _dt_to_display(dt),
-                "url":       e.get("link", ""),
+                "url":       link,
                 "_dt":       dt,
             })
+        if blocked:
+            log.info("[rss] blocked %d item(s) from blacklisted sources for '%s'", blocked, query)
         return items
     except Exception as exc:
         log.warning("RSS fetch failed for '%s': %s", query, exc)
@@ -448,6 +476,9 @@ def _get_news_sync(company_key: str, limit: int = 5, max_age_days: int | None = 
         for item in _fetch_rss_sync(q, per_query_fetch):
             url = item.get("url", "")
             if not url or url in seen_urls:
+                continue
+            # Source blacklist: drop SEO/content-farm junk outright.
+            if _is_blocked_source(item.get("title", ""), url):
                 continue
             # Exclusion filter: drop articles whose title contains an excluded
             # term (keyword-collision guard, e.g. metaplanet vs bitplanet).
