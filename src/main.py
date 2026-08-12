@@ -111,7 +111,7 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, message_handler))
 
     # ── Scheduler via PTB JobQueue (reliable on Railway) ──────────────────────
-    register_jobs(app, interval_minutes=10)
+    register_jobs(app, interval_minutes=30)
 
     log.info("Bot starting — polling mode.")
     app.run_polling(drop_pending_updates=True)
