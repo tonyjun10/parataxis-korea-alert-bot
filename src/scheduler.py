@@ -116,8 +116,16 @@ async def _email_job(app) -> None:
         log.error("[email] Digest job error: %s", e)
 
 
-def register_jobs(app: Application, interval_minutes: int = 10):
-    """Register the monitor job via PTB JobQueue. Call from main() before run_polling()."""
+def register_jobs(app: Application, interval_minutes: int = 30):
+    """Register the monitor job via PTB JobQueue. Call from main() before run_polling().
+
+    NOTE on intervals — Google News RSS throttles by IP when request volume is
+    sustained too high, which silently returns EMPTY feeds (not an error).
+    Company feeds produce only a few articles per week, so polling them every
+    10 min burned most of the request budget re-asking a question whose answer
+    is almost always "nothing new". Monitor is 30 min and market news is 60 min
+    to stay under Google's threshold. Mining stays fast — it hits Luxor, not Google.
+    """
     app.job_queue.run_repeating(
         _monitor_job,
         interval=interval_minutes * 60,
@@ -143,24 +151,24 @@ def register_jobs(app: Application, interval_minutes: int = 10):
     )
     log.info("Daily snapshot job registered — 9:00 KST.")
 
-    # Mining update — every 10 min alongside monitor
+    # Mining update — stays at 10 min (Luxor API, unaffected by Google limits)
     app.job_queue.run_repeating(
         _mining_job,
-        interval=interval_minutes * 60,
+        interval=10 * 60,
         first=60,
         name="mining",
     )
-    log.info("Mining job registered — every %d min.", interval_minutes)
+    log.info("Mining job registered — every 10 min.")
 
-    # Market news — every 30 min (separate from the 10-min monitor to avoid
-    # Google News rate-limiting from too many requests per hour)
+    # Market news — every 60 min. This is the single biggest consumer of Google
+    # News requests (~45 keywords per run), so it gets the longest interval.
     app.job_queue.run_repeating(
         _market_news_job,
-        interval=30 * 60,
+        interval=60 * 60,
         first=90,
         name="market_news",
     )
-    log.info("Market news job registered — every 30 min.")
+    log.info("Market news job registered — every 60 min.")
 
     # Email digest — 10:05 KST, weekdays only (Mon-Fri)
     app.job_queue.run_daily(
