@@ -28,6 +28,9 @@ BLOCKED_SOURCES = [
     "gwara media",
     "gwaramedia",
     "gwara-media",
+    # 이투데이 — extremely ad-heavy / poorly optimised; reliably freezes browsers.
+    "이투데이",
+    "etoday",
 ]
 
 
