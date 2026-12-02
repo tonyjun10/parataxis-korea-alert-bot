@@ -31,6 +31,7 @@ BLOCKED_SOURCES = [
     # 이투데이 — extremely ad-heavy / poorly optimised; reliably freezes browsers.
     "이투데이",
     "etoday",
+    "tradingview",
 ]
 
 
