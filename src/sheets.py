@@ -95,9 +95,19 @@ def _normalize_title(title: str) -> str:
     return t
 
 
-def _append_watchlist_sync(company: str, entry_type: str, title: str, url: str) -> None:
+def _append_watchlist_sync(company: str, entry_type: str, title: str, url: str,
+                           published: str = "") -> None:
     """Blocking append to the watchlist sheet. Run via asyncio.to_thread.
-    Skips the write if an article with the same normalized title already exists in the tab."""
+    Skips the write if an article with the same normalized title already exists in the tab.
+
+    Column layout (do NOT reorder A-E: email_digest.py reads column E by index):
+        A Timestamp — when the bot logged the row
+        B Type      — News / Disclosure
+        C Title
+        D URL
+        E Send      — left blank; the YES flag the digest reads
+        F Published — the article's OWN publication date, KST
+    """
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
@@ -129,19 +139,23 @@ def _append_watchlist_sync(company: str, entry_type: str, title: str, url: str) 
 
     ts = datetime.now(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M KST")
     sheet.append_row(
-        [ts, entry_type, title, url],
+        [ts, entry_type, title, url, "", published],
         value_input_option="RAW",
         insert_data_option="INSERT_ROWS",
     )
 
 
-async def append_watchlist_entry(company: str, entry_type: str, title: str, url: str) -> None:
+async def append_watchlist_entry(company: str, entry_type: str, title: str, url: str,
+                                 published: str = "") -> None:
     """
     Async wrapper. Silently logs any error — never raises.
     entry_type should be 'News' or 'Disclosure'.
+    published is the article's own publication date (KST); pass "" for
+    disclosures and anything with no date of its own.
     """
     try:
-        await asyncio.to_thread(_append_watchlist_sync, company, entry_type, title, url)
+        await asyncio.to_thread(_append_watchlist_sync, company, entry_type,
+                                title, url, published)
         log.info("[sheets] watchlist entry appended: %s / %s", company, entry_type)
     except Exception as exc:
         log.warning("[sheets] watchlist append failed (non-fatal): %s", exc)
