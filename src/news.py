@@ -18,7 +18,11 @@ log = logging.getLogger(__name__)
 
 TIMEOUT = 15  # seconds per request
 
-PARATAXIS_MAX_AGE_DAYS = 30
+# Company feeds: how old an article may be and still count as "new".
+# Google News RSS ranks by relevance, not recency, and re-surfaces old coverage
+# whenever a company is in the news — so without a tight window, 2025 articles
+# reappear as fresh. 7 days is generous for company news, which is infrequent.
+PARATAXIS_MAX_AGE_DAYS = 7
 
 # Blocked sources — SEO/content-farm sites that publish keyword-stuffed junk
 # (often redirecting to gambling/adult pages). Matched against the publisher
@@ -150,6 +154,23 @@ def _dt_to_display(dt: datetime | None) -> str:
         return ""
 
 
+def _dt_to_kst_display(dt: datetime | None) -> str:
+    """
+    The article's own publication date, in KST, for the watchlist sheet.
+
+    Returns "" when the feed gave no parseable date — which is itself the
+    signal that the age filter could not verify the article, so a blank here
+    should never appear alongside a logged row.
+    """
+    if dt is None:
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+        return dt.astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M KST")
+    except Exception:
+        return ""
+
+
 # ── RSS fetch ──────────────────────────────────────────────────────────────────
 
 def _rss_url(query: str) -> str:
@@ -185,6 +206,7 @@ def _fetch_rss_sync(query: str, limit: int) -> list[dict]:
                 "title":     title,
                 "publisher": publisher,
                 "time":      _dt_to_display(dt),
+                "published": _dt_to_kst_display(dt),   # article's own date, KST
                 "url":       link,
                 "_dt":       dt,
             })
@@ -392,8 +414,13 @@ def _get_parataxis_news_sync(limit: int, no_age_limit: bool = False) -> list[dic
             seen_keys.add(key)
 
             dt: datetime | None = item["_dt"]
-            if cutoff is not None and dt is not None and dt < cutoff:
-                log.debug("Parataxis: dropping old item (%s) %s", item["time"], item["title"][:60])
+            # Age filter. An item with an UNPARSEABLE date is dropped too:
+            # we cannot verify it is recent, and Google News re-surfaces old
+            # coverage constantly. Keeping undated items was how June 2025
+            # articles reached the watchlist in December 2026.
+            if cutoff is not None and (dt is None or dt < cutoff):
+                log.info("Parataxis: dropping item (date=%s) %s",
+                         item.get("published") or "unparseable", item["title"][:60])
                 continue
 
             merged.append(item)
@@ -548,7 +575,11 @@ def _get_parataxiseth_news_sync(limit: int, no_age_limit: bool = False) -> list[
                 continue
             seen_keys.add(key)
             dt: datetime | None = item["_dt"]
-            if cutoff is not None and dt is not None and dt < cutoff:
+            # Same fix as the Parataxis pipeline: undated items are dropped
+            # when a cutoff is set, not kept.
+            if cutoff is not None and (dt is None or dt < cutoff):
+                log.info("Parataxis ETH: dropping item (date=%s) %s",
+                         item.get("published") or "unparseable", item["title"][:60])
                 continue
             merged.append(item)
 
